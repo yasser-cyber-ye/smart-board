@@ -48,7 +48,8 @@ path.thin{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stro
 #welcome p{margin:0 0 18px;font-size:16px;line-height:1.8;opacity:.85}
 #welcome .hint{display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:center}
 #welcome button{padding:0 16px;border-radius:20px;background:color-mix(in srgb,var(--bar) 90%,transparent)}
-#quiz{left:50%;bottom:8px;transform:translateX(-50%);max-height:calc(100% - 16px);overflow:auto}
+#quiz{right:12px;bottom:12px;max-height:calc(100% - 24px);overflow:auto;z-index:5}
+@media(max-width:600px){#quiz{left:10px;right:10px;width:auto}}
 #quiz button{display:block;width:100%}
 #follow{position:absolute;bottom:10px;right:10px;padding:0 14px;box-shadow:0 4px 14px #0002;z-index:5}
 [hidden]{display:none!important}
@@ -81,7 +82,7 @@ button{min-width:34px}header{gap:3px}
 <div id="preview" hidden><img id="thumb" alt="صورة المسألة"><button id="drop" aria-label="إزالة الصورة">×</button></div>
 <footer><button id="attach" aria-label="رفع صورة المسألة"><svg viewBox="0 0 24 24"><path d='M4 8h4l2-3h4l2 3h4v11H4z'/><circle cx='12' cy='13' r='3.5'/></svg></button><input id="file" type="file" accept="image/*" hidden><input id="ask" type="text" enterkeyhint="send" placeholder="اكتب مسألتك أو اسأل عن خطوة..."><button id="send" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></footer>
 
-<script src="aiService.js?v=6"></script>
+<script src="aiService.js?v=7"></script>
 <script>
 /* ===== بيانات الدرس التجريبي ===== */
 const DEMO={title:"حل المعادلة الخطية",
@@ -366,12 +367,13 @@ function render(){
     if(playing&&!activeNote)speak(s.subtitle,"s"+cur);
   }
   if($("play").dataset.on!==String(playing)){$("play").dataset.on=playing;$("play").firstElementChild.innerHTML=playing?'<path d="M8 5v14M16 5v14"/>':'<path d="M8 5l11 7-11 7z"/>'}
-  const done=cur===steps.length-1&&t>=it.total&&!activeNote;
+  const waitLastVoice=!muted&&isSpeaking&&performance.now()<speechEndAt;
+  const done=cur===steps.length-1&&t>=it.total&&!activeNote&&!waitLastVoice;
   if(done&&$("quiz").hidden&&!answered)quiz();
-  if(!done&&!activeNote){$("quiz").hidden=true;answered=false}
+  if(!done&&!activeNote){$("quiz").hidden=true;if(started)$("sub").hidden=false;answered=false}
 }
 function quiz(){
-  const q=quizData,box=$("quiz");box.hidden=false;
+  const q=quizData,box=$("quiz");box.hidden=false;$("sub").hidden=true;
   box.innerHTML="<b>تأكد من فهمك</b><div></div>";box.lastChild.textContent=q.question;
   const out=document.createElement("p");
   q.options.forEach((o,i)=>{const b=document.createElement("button");b.textContent=o;box.append(b);
@@ -462,7 +464,7 @@ function speak(text,key,force=false){
     const u=new SpeechSynthesisUtterance(clean);
     if(!arVoice)arVoice=pickArVoice();
     if(arVoice){u.voice=arVoice;u.lang=arVoice.lang}else u.lang="ar-SA";
-    u.rate=Math.max(0.75,Math.min(1.6,SPEEDS[speed]||1));
+    u.rate=Math.max(0.8,Math.min(1.65,(SPEEDS[speed]||1)*1.08));
     u.pitch=1;
     isSpeaking=true;
     speechEndAt=performance.now()+Math.min(20000,Math.max(3000,clean.length*125));
