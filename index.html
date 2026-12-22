@@ -317,6 +317,7 @@ function openSideNote(id){
   playing=false;follow=false;camFocus=null;answered=true;$("quiz").hidden=true;
   activeNote={id,t:0};
   $("sub").textContent="ملاحظة جانبية: "+txt;
+  speak(txt,"n"+id,true);
   render();
 }
 
@@ -324,7 +325,7 @@ function load(lesson){
   $("items").textContent="";$("notes").textContent="";
   for(const k in items)delete items[k];
   for(const k in sideNotes)delete sideNotes[k];
-  activeNote=null;camFocus=null;noteToggle=0;started=true;
+  stopSpeech();spokenKey="";activeNote=null;camFocus=null;noteToggle=0;started=true;
   $("welcome").hidden=true;$("sub").hidden=false;pen.style.display="";
   steps=[];bottom=0;leftEdge=-160;rightEdge=160;quizData=lesson.quiz;$("title").textContent=lesson.title;
   add(lesson.steps);
@@ -362,6 +363,7 @@ function render(){
     $("laser").style.display=laser?"":"none";
     $("nib").style.fill=color(s);
     $("sub").textContent=s.subtitle;
+    if(playing&&!activeNote)speak(s.subtitle,"s"+cur);
   }
   if($("play").dataset.on!==String(playing)){$("play").dataset.on=playing;$("play").firstElementChild.innerHTML=playing?'<path d="M8 5v14M16 5v14"/>':'<path d="M8 5l11 7-11 7z"/>'}
   const done=cur===steps.length-1&&t>=it.total&&!activeNote;
@@ -394,8 +396,9 @@ function frame(now){
       }
     }else if(playing){
       t+=dt*SPEEDS[speed];
-      if(t>items[steps[cur].id].total+HOLD){
-        if(cur<steps.length-1){cur++;t=0}else{playing=false;t=items[steps[cur].id].total+HOLD}
+      const waitVoice=!muted&&isSpeaking&&performance.now()<speechEndAt;
+      if(t>items[steps[cur].id].total+HOLD&&!waitVoice){
+        if(cur<steps.length-1){cur++;t=0;spokenKey=""}else{playing=false;t=items[steps[cur].id].total+HOLD}
       }
       render();
     }
@@ -429,7 +432,43 @@ function frame(now){
   view.style.backgroundPosition=`${cam.x}px ${cam.y}px`;
   $("follow").hidden=!started||(follow&&!activeNote);
   $("follow").style.bottom=$("sub").offsetHeight+16+"px";
-  requestAnimationFrame(frame);
+  addEventListener("pagehide",stopSpeech);
+requestAnimationFrame(frame);
+}
+
+/* ===== الصوت العربي المتزامن (مدمج في المتصفح ومجاني) ===== */
+const hasTTS="speechSynthesis"in window&&"SpeechSynthesisUtterance"in window;
+let arVoice=null,spokenKey="",isSpeaking=false,speechEndAt=0;
+function pickArVoice(){
+  if(!hasTTS)return null;
+  const vs=speechSynthesis.getVoices()||[];
+  const ar=vs.filter(v=>/^ar(-|_|$)/i.test(v.lang||""));
+  if(!ar.length)return null;
+  return ar.find(v=>/ar-sa|ar-eg|ar-ae/i.test(v.lang)&&/google|natural|hamed|salma|zariyah|shakir/i.test(v.name))
+    ||ar.find(v=>/ar-sa|ar-eg|ar-ae/i.test(v.lang))||ar[0];
+}
+if(hasTTS){arVoice=pickArVoice();speechSynthesis.onvoiceschanged=()=>{arVoice=pickArVoice()}}
+function stopSpeech(){
+  isSpeaking=false;speechEndAt=0;
+  if(hasTTS)try{speechSynthesis.cancel()}catch(e){}
+}
+function speak(text,key,force=false){
+  if(!hasTTS||muted||!text||(!force&&key===spokenKey))return;
+  spokenKey=key;
+  try{
+    speechSynthesis.cancel();
+    const clean=String(text).replace(/[−–]/g," ناقص ").replace(/=/g," يساوي ").replace(/\*/g," ضرب ").trim();
+    if(!clean)return;
+    const u=new SpeechSynthesisUtterance(clean);
+    if(!arVoice)arVoice=pickArVoice();
+    if(arVoice){u.voice=arVoice;u.lang=arVoice.lang}else u.lang="ar-SA";
+    u.rate=Math.max(0.75,Math.min(1.6,SPEEDS[speed]||1));
+    u.pitch=1;
+    isSpeaking=true;
+    speechEndAt=performance.now()+Math.min(14000,Math.max(2500,clean.length*110));
+    u.onend=u.onerror=()=>{if(spokenKey===key){isSpeaking=false;speechEndAt=0}};
+    speechSynthesis.speak(u);
+  }catch(e){isSpeaking=false;speechEndAt=0}
 }
 
 /* ===== التحكم ===== */
@@ -439,19 +478,19 @@ function returnToPen(){
   render();
 }
 $("follow").onclick=returnToPen;
-function go(i,done){if(!started)return;activeNote=null;camFocus=null;cur=Math.max(0,Math.min(steps.length-1,i));t=done?items[steps[cur].id].total+HOLD:0;follow=true;answered=false;$("quiz").hidden=true;render()}
+function go(i,done){if(!started)return;stopSpeech();spokenKey="";activeNote=null;camFocus=null;cur=Math.max(0,Math.min(steps.length-1,i));t=done?items[steps[cur].id].total+HOLD:0;follow=true;answered=false;$("quiz").hidden=true;render()}
 $("play").onclick=()=>{
   if(!started){load(DEMO);playing=true;go(0);return}
   if(activeNote){activeNote=null;camFocus=null;follow=true;playing=true;render();return}
   if(!playing&&cur===steps.length-1&&t>=items[steps[cur].id].total){playing=true;go(0)}
-  else{playing=!playing;follow=true;camFocus=null;render()}
+  else{playing=!playing;follow=true;camFocus=null;if(!playing)stopSpeech();else if(steps[cur])speak(steps[cur].subtitle,"s"+cur,true);render()}
 };
 $("next").onclick=()=>go(cur+1,!playing);
 $("prev").onclick=()=>go(cur-1,!playing);
 $("restart").onclick=()=>{if(!started){load(DEMO)}playing=true;go(0)};
 $("speed").onclick=e=>{speed=(speed+1)%SPEEDS.length;e.target.textContent=SPEEDS[speed]+"x"};
 let muted=false,toastTimer;
-$("mute").onclick=()=>{muted=!muted;$("mute").setAttribute("aria-pressed",muted);$("mute").firstElementChild.innerHTML='<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="'+(muted?"M16 9l5 6M21 9l-5 6":"M17 9q3 3 0 6")+'"/>'};
+$("mute").onclick=()=>{muted=!muted;$("mute").setAttribute("aria-pressed",muted);$("mute").firstElementChild.innerHTML='<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="'+(muted?"M16 9l5 6M21 9l-5 6":"M17 9q3 3 0 6")+'"/>';if(muted)stopSpeech();else if(started&&playing&&steps[cur])speak(steps[cur].subtitle,"s"+cur,true)};
 $("theme").onclick=()=>document.body.classList.toggle("green");
 function toast(m){$("toast").textContent=m;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2600)}
 const SEND_ICON='<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
