@@ -82,7 +82,7 @@ button{min-width:34px}header{gap:3px}
 <div id="preview" hidden><img id="thumb" alt="صورة المسألة"><button id="drop" aria-label="إزالة الصورة">×</button></div>
 <footer><button id="attach" aria-label="رفع صورة المسألة"><svg viewBox="0 0 24 24"><path d='M4 8h4l2-3h4l2 3h4v11H4z'/><circle cx='12' cy='13' r='3.5'/></svg></button><input id="file" type="file" accept="image/*" hidden><input id="ask" type="text" enterkeyhint="send" placeholder="اكتب مسألتك أو اسأل عن خطوة..."><button id="send" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></footer>
 
-<script src="aiService.js?v=7"></script>
+<script src="aiService.js?v=9"></script>
 <script>
 /* ===== بيانات الدرس التجريبي ===== */
 const DEMO={title:"حل المعادلة الخطية",
@@ -299,7 +299,8 @@ function openSideNote(id){
   segs.push(pathSeg(g,`M${x1} ${y1}C${cx} ${c1y} ${cx} ${c2y} ${x2} ${y2}`,480,150,"thin"));
   segs.push(pathSeg(g,head,150,40,"thin"));
   segs.push(pathSeg(g,roughRect(nx,ny,nw,nh,12),250,70,"noteBox"));
-  segs.push(textSeg(g,ex?"القاعدة والمثال":"توضيح الخطوة",nx+nw/2,ny+25,380,100,true,"sm"));
+  const kind=src.s.whyKind||"",nTitle=(src.s.whyTitle||"").trim()||(kind==="note"?"ملاحظة":kind==="steps"?"كيف وصلنا للنتيجة؟":kind==="rule"?(ex?"القاعدة والمثال":"القاعدة"):(ex?"القاعدة والمثال":"توضيح الخطوة"));
+  segs.push(textSeg(g,nTitle,nx+nw/2,ny+25,380,100,true,"sm"));
   lines.forEach((l,i)=>segs.push(textSeg(g,l,nx+nw/2,ny+52+i*24,Math.max(400,l.length*75),70,true,"xs")));
 
   if(ex){
