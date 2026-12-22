@@ -10,27 +10,30 @@
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:inherit}
 html,body{height:100%;margin:0;overflow:hidden}
-body{--bg:#fbfbf7;--grid:#dbe3ea;--ink:#1f2a44;--given:#1d63b8;--step:#a35b00;--result:#157347;--note:#6b46c1;--bar:#fff;display:flex;flex-direction:column;background:var(--bar);color:var(--ink);font-family:"Playpen Sans Arabic",Tahoma,sans-serif}
-body.green{--bg:#1e3b32;--grid:#2d5045;--ink:#f1f3ea;--given:#a8d4ff;--step:#ffdc8f;--result:#a9f2bd;--note:#d6bcfa;--bar:#162c25}
+body{--bg:#fbfbf7;--grid:#dbe3ea;--ink:#1f2a44;--given:#1d63b8;--step:#a35b00;--result:#157347;--note:#6b46c1;--bar:#fff;--line:#8b9bb0;--field:#edf2f7;--ph:#475569;display:flex;flex-direction:column;background:var(--bar);color:var(--ink);font-family:"Playpen Sans Arabic",Tahoma,sans-serif}
+body.green{--bg:#1e3b32;--grid:#2d5045;--ink:#f1f3ea;--given:#a8d4ff;--step:#ffdc8f;--result:#a9f2bd;--note:#d6bcfa;--bar:#162c25;--line:#547f70;--field:#1e3a31;--ph:#bdd4cb}
 header,footer{display:flex;gap:4px;padding:6px;align-items:center;justify-content:center}
 h1{font-size:15px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:559px){h1{display:none}}
 button{font:600 13px "Playpen Sans Arabic",sans-serif;color:var(--ink);background:var(--bar);border:1px solid var(--grid);border-radius:10px;height:40px;min-width:38px;padding:0 6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
 button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #play,#send{background:var(--ink);color:var(--bar)}
-#ask{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);padding:0 14px;font:16px "Playpen Sans Arabic",sans-serif}
-footer{gap:8px;padding:8px}
+#ask{flex:1;min-width:0;height:44px;border-radius:22px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);padding:0 14px;font:16px "Playpen Sans Arabic",sans-serif}
+#ask::placeholder{color:var(--ph);opacity:1}
+#ask:focus{outline:none;border-color:var(--given);box-shadow:0 0 0 3px color-mix(in srgb,var(--given) 20%,transparent)}
+footer{gap:8px;padding:8px;border-top:1px solid var(--line)}
 #attach,#send{width:44px;height:44px;border-radius:50%}
+#attach{border:1.5px solid var(--line)}
 main{flex:1;position:relative;overflow:hidden;touch-action:none;background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px)}
 #stage{width:100%;height:100%;display:block;direction:ltr}
 text{fill:currentColor;font:600 22px "Playpen Sans Arabic",sans-serif}
-text.sm{font-size:16px;font-weight:600}
-text.xs{font-size:14px;font-weight:400}
+text.sm{font-size:18px;font-weight:600}
+text.xs{font-size:16px;font-weight:400}
 .m{font:400 30px Kalam,"Playpen Sans Arabic",cursive}
 .ms{font:400 20px Kalam,"Playpen Sans Arabic",cursive}
 *{-webkit-tap-highlight-color:transparent}
 path.ink{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-path.noteBox{fill:none;stroke:currentColor;stroke-width:2;stroke-dasharray:6 5;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+path.noteBox{fill:none;stroke:currentColor;stroke-width:2.2;stroke-dasharray:6 5;stroke-linecap:round;stroke-linejoin:round;opacity:.88}
 path.thin{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hit{fill:transparent;stroke:transparent;stroke-width:1.5;stroke-dasharray:4 6;cursor:pointer}
 @media(hover:hover){.hit:hover{stroke:var(--ink);stroke-opacity:.28}}
@@ -158,18 +161,18 @@ function union(list){
 }
 
 /* ===== بناء الخريطة الذهنية الهرمية التلقائية ===== */
-function buildMindmap(g,data,yTop,m){
+function buildMindmap(g,data,yTop,m,cx=0){
   const segs=[],boxes=[];
   const branches=data.branches||[];
   const colW=Math.max(155,Math.min(220,Math.max(...branches.map(b=>Math.max(b.title.length*10,...(b.items||[]).map(i=>String(i).length*8.5))))+36));
   const gapX=24,totalW=branches.length*colW+(branches.length-1)*gapX;
-  const startX=-totalW/2;
+  const startX=cx-totalW/2;
 
   const rootLines=wrap(data.root,22);
   const rw=Math.max(180,Math.min(340,Math.max(...rootLines.map(l=>l.length))*13+48));
-  const rh=rootLines.length*30+28,rx=-rw/2,ry=yTop;
+  const rh=rootLines.length*30+28,rx=cx-rw/2,ry=yTop;
   segs.push(pathSeg(g,roughRect(rx,ry,rw,rh,14),520*m,300));
-  rootLines.forEach((l,i)=>segs.push(textSeg(g,l,0,ry+32+i*30,Math.max(420,l.length*90)*m,i?120:180,/[\u0600-\u06FF]/.test(l),"")));
+  rootLines.forEach((l,i)=>segs.push(textSeg(g,l,cx,ry+32+i*30,Math.max(420,l.length*90)*m,i?120:180,/[\u0600-\u06FF]/.test(l),"")));
   boxes.push({x:rx,y:ry,width:rw,height:rh});
 
   const branchY=ry+rh+62;
@@ -178,7 +181,7 @@ function buildMindmap(g,data,yTop,m){
     const bLines=wrap(b.title,18);
     const bw=colW-8,bh=bLines.length*26+20,bx=bcx-bw/2;
     const c1y=ry+rh+26,c2y=branchY-24;
-    segs.push(pathSeg(g,`M0 ${ry+rh}C0 ${c1y} ${bcx} ${c2y} ${bcx} ${branchY}`,360*m,160,"thin"));
+    segs.push(pathSeg(g,`M${cx} ${ry+rh}C${cx} ${c1y} ${bcx} ${c2y} ${bcx} ${branchY}`,360*m,160,"thin"));
     segs.push(pathSeg(g,roughRect(bx,branchY,bw,bh,11),360*m,120));
     bLines.forEach((l,li)=>segs.push(textSeg(g,l,bcx,branchY+26+li*24,Math.max(350,l.length*80)*m,100,/[\u0600-\u06FF]/.test(l),"sm")));
     boxes.push({x:bx,y:branchY,width:bw,height:bh});
@@ -195,26 +198,42 @@ function buildMindmap(g,data,yTop,m){
   return{segs,box:union(boxes)};
 }
 
-/* ترتيب تلقائي لجميع الخطوات */
-function add(list){
+/* ترتيب تلقائي لجميع الخطوات مع دعم عمود شرح جانبي عند متابعة خطوة سابقة */
+function add(list,anchorId){
   const last0=steps.length?items[steps[steps.length-1].id]:null;
   let end=last0?last0.segs[last0.segs.length-1].at(1):{x:0,y:-30},prevId=null;
+  const anchor=anchorId&&items[anchorId]?.box?items[anchorId].box:null;
+  let colX=0,curY=bottom,anchorArrow=null;
+  if(anchor){
+    const side=(noteToggle++%2===0)?1:-1,colW=300,gapX=110;
+    colX=side>0?rightEdge+gapX+colW/2:leftEdge-gapX-colW/2;
+    curY=anchor.y;
+    const x1=side>0?anchor.x+anchor.width+10:anchor.x-10,y1=anchor.y+anchor.height/2;
+    const x2=side>0?colX-colW/2-8:colX+colW/2+8,y2=curY+24;
+    const mx=(x1+x2)/2,head=side>0?`M${x2-12} ${y2-7}L${x2} ${y2}L${x2-12} ${y2+7}`:`M${x2+12} ${y2-7}L${x2} ${y2}L${x2+12} ${y2+7}`;
+    anchorArrow={d:`M${x1} ${y1}C${mx} ${y1-24} ${mx} ${y2+18} ${x2} ${y2}`,head};
+  }
   for(const s of list){
     const g=el("g",{class:"item"},$("items"));g.style.color=color(s);
     const it=items[s.id]={s,g,segs:[],from:end},m=RATE[s.speed||"normal"];
-    if(s.type==="text")it.segs=wrap(String(s.content)).map((l,i)=>textSeg(g,l,0,bottom+26+i*38,l.length*115*m,i?220:380));
-    else if(s.type==="equation")it.segs=lineSegs(g,s.content,0,bottom+32,1.35,m,380);
+    if(anchorArrow){
+      it.segs.push(pathSeg(g,anchorArrow.d,480,150,"thin"));
+      it.segs.push(pathSeg(g,anchorArrow.head,150,40,"thin"));
+      anchorArrow=null;
+    }
+    if(s.type==="text")it.segs.push(...wrap(String(s.content)).map((l,i)=>textSeg(g,l,colX,curY+26+i*38,l.length*115*m,i?220:380)));
+    else if(s.type==="equation")it.segs.push(...lineSegs(g,s.content,colX,curY+32,1.35,m,380));
     else if(s.type==="table"){
       const rows=[s.columns||s.data.headers,...(s.rows||s.data.rows)],n=rows[0].length;
-      const cw=Math.max(100,...rows.flat().map(c=>String(c).length*17+22)),W=cw*n,H=46*rows.length,x=-W/2,y=bottom+4;
+      const cw=Math.max(100,...rows.flat().map(c=>String(c).length*17+22)),W=cw*n,H=46*rows.length,x=colX-W/2,y=curY+4;
       [[x,y,x+W,y],[x+W,y,x+W,y+H],[x+W,y+H,x,y+H],[x,y+H,x,y]].forEach((l,i)=>it.segs.push(pathSeg(g,rough(...l),340,i?80:380)));
       for(let i=1;i<rows.length;i++)it.segs.push(pathSeg(g,rough(x,y+i*46,x+W,y+i*46),220,100));
       for(let i=1;i<n;i++)it.segs.push(pathSeg(g,rough(x+i*cw,y,x+i*cw,y+H),260,100));
       rows.forEach((r,j)=>r.forEach((c,i)=>it.segs.push(...lineSegs(g,c,x+i*cw+cw/2,y+j*46+33,1,.8,180))));
       it.box={x,y,width:W,height:H};
     }else if(s.type==="mindmap"){
-      const mm=buildMindmap(g,s.data,bottom+8,m);
-      it.segs=mm.segs;it.box=mm.box;
+      const mm=buildMindmap(g,s.data,curY+8,m,colX);
+      it.segs.push(...mm.segs);it.box=mm.box;
     }else{
       const b=items[s.targetId].box;
       if(s.type==="pointer"){
@@ -223,7 +242,8 @@ function add(list){
       }else if(s.type==="highlight"){
         const cx=b.x+b.width/2,cy=b.y+b.height/2,rx=b.width/2+26,ry=b.height/2+18;
         let d="";for(let i=0;i<=26;i++){const a=i/24*6.283;d+=(i?"L":"M")+(cx+Math.cos(a)*rx+rnd()*.7)+" "+(cy+Math.sin(a)*ry+rnd()*.7)}
-        it.segs=[pathSeg(g,d,1000,380)];bottom=Math.max(bottom,cy+ry+24);
+        it.segs=[pathSeg(g,d,1000,380)];
+        if(!anchor)bottom=Math.max(bottom,cy+ry+24);else curY=Math.max(curY,cy+ry+24);
       }else{
         const from=s.data?.from||prevId,a=from&&from!==s.targetId?items[from].box:{x:b.x,y:b.y-60,width:b.width,height:30};
         const x1=a.x+a.width+24,y1=a.y+a.height/2,x2=b.x+b.width+7,y2=b.y+b.height-Math.min(23,b.height/2),c=Math.max(rightEdge,x1,x2)+60;
@@ -232,7 +252,8 @@ function add(list){
     }
     if(["text","equation","table","mindmap"].includes(s.type)){
       it.box=it.box||union(it.segs.some(q=>q.box)?it.segs.map(q=>q.box):[g.getBBox()]);
-      bottom=it.box.y+it.box.height+40;
+      curY=it.box.y+it.box.height+40;
+      if(!anchor)bottom=curY;
       leftEdge=Math.min(leftEdge,it.box.x);
       rightEdge=Math.max(rightEdge,it.box.x+it.box.width);
       prevId=s.id;
@@ -433,7 +454,9 @@ let muted=false,toastTimer;
 $("mute").onclick=()=>{muted=!muted;$("mute").setAttribute("aria-pressed",muted);$("mute").firstElementChild.innerHTML='<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="'+(muted?"M16 9l5 6M21 9l-5 6":"M17 9q3 3 0 6")+'"/>'};
 $("theme").onclick=()=>document.body.classList.toggle("green");
 function toast(m){$("toast").textContent=m;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2600)}
-let image=null,busy=false;
+const SEND_ICON='<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+const STOP_ICON='<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg>';
+let image=null,busy=false,reqCtl=null;
 function status(m,retry,closable=true){$("status").hidden=false;$("msg").textContent=m;$("retry").hidden=!retry;$("hide").hidden=!closable}
 function setImage(v){image=v;$("preview").hidden=!v;if(v)$("thumb").src=v;else $("thumb").removeAttribute("src")}
 async function compress(file){
@@ -451,19 +474,25 @@ async function ask(){
   const question=$("ask").value.trim();
   if(busy||(!question&&!image))return;
   if(!aiService.ready()){$("settings").hidden=false;toast("اربط الذكاء الاصطناعي أولاً");return}
-  busy=true;$("send").disabled=true;status("جاري حل المسألة وتجهيز السبورة...",false,false);
+  busy=true;reqCtl=new AbortController();
+  $("send").innerHTML=STOP_ICON;$("send").setAttribute("aria-label","إيقاف");
+  status("جاري حل المسألة وتجهيز السبورة...",false,false);
   try{
-    const r=await aiService.solve({question,image,lesson:summary(),known:steps.filter(s=>items[s.id]?.box).map(s=>s.id)});
+    const r=await aiService.solve({question,image,lesson:summary(),known:steps.filter(s=>items[s.id]?.box).map(s=>s.id),signal:reqCtl.signal});
     const append=started&&r.mode==="append",p="r"+(++rounds)+"_",own=new Set(r.steps.map(s=>s.id));
     const list=r.steps.map(s=>({...s,id:p+s.id,targetId:own.has(s.targetId)?p+s.targetId:s.targetId}));
     const first=append?steps.length:0;
-    if(append){quizData=r.quiz;add(list)}else load({title:r.title,steps:list,quiz:r.quiz});
+    if(append){quizData=r.quiz;add(list,r.anchorId)}else load({title:r.title,steps:list,quiz:r.quiz});
     playing=true;go(first);
     $("status").hidden=true;$("ask").value="";setImage(null);
-  }catch(e){status(e.message||"حدث خطأ غير متوقع.",true)}
-  finally{busy=false;$("send").disabled=false}
+  }catch(e){
+    if(e?.userCancelled){$("status").hidden=true;toast("تم إلغاء الطلب")}
+    else status(e.message||"حدث خطأ غير متوقع.",true);
+  }
+  finally{busy=false;reqCtl=null;$("send").innerHTML=SEND_ICON;$("send").setAttribute("aria-label","إرسال")}
 }
-$("send").onclick=$("retry").onclick=ask;
+$("send").onclick=()=>{if(busy){reqCtl?.abort();return}ask()};
+$("retry").onclick=ask;
 $("ask").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)ask()};
 $("hide").onclick=()=>$("status").hidden=true;
 $("attach").onclick=()=>$("file").click();
