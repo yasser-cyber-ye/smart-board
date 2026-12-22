@@ -81,7 +81,7 @@ button{min-width:34px}header{gap:3px}
 <div id="preview" hidden><img id="thumb" alt="صورة المسألة"><button id="drop" aria-label="إزالة الصورة">×</button></div>
 <footer><button id="attach" aria-label="رفع صورة المسألة"><svg viewBox="0 0 24 24"><path d='M4 8h4l2-3h4l2 3h4v11H4z'/><circle cx='12' cy='13' r='3.5'/></svg></button><input id="file" type="file" accept="image/*" hidden><input id="ask" type="text" enterkeyhint="send" placeholder="اكتب مسألتك أو اسأل عن خطوة..."><button id="send" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></footer>
 
-<script src="aiService.js"></script>
+<script src="aiService.js?v=6"></script>
 <script>
 /* ===== بيانات الدرس التجريبي ===== */
 const DEMO={title:"حل المعادلة الخطية",
@@ -432,9 +432,9 @@ function frame(now){
   view.style.backgroundPosition=`${cam.x}px ${cam.y}px`;
   $("follow").hidden=!started||(follow&&!activeNote);
   $("follow").style.bottom=$("sub").offsetHeight+16+"px";
-  addEventListener("pagehide",stopSpeech);
-requestAnimationFrame(frame);
+  requestAnimationFrame(frame);
 }
+addEventListener("pagehide",stopSpeech);
 
 /* ===== الصوت العربي المتزامن (مدمج في المتصفح ومجاني) ===== */
 const hasTTS="speechSynthesis"in window&&"SpeechSynthesisUtterance"in window;
@@ -465,7 +465,7 @@ function speak(text,key,force=false){
     u.rate=Math.max(0.75,Math.min(1.6,SPEEDS[speed]||1));
     u.pitch=1;
     isSpeaking=true;
-    speechEndAt=performance.now()+Math.min(14000,Math.max(2500,clean.length*110));
+    speechEndAt=performance.now()+Math.min(20000,Math.max(3000,clean.length*125));
     u.onend=u.onerror=()=>{if(spokenKey===key){isSpeaking=false;speechEndAt=0}};
     speechSynthesis.speak(u);
   }catch(e){isSpeaking=false;speechEndAt=0}
