@@ -71,7 +71,7 @@ button{min-width:34px}header{gap:3px}
 <svg id="stage"><g id="world"><g id="items"></g><g id="notes"></g>
 <g id="pen" style="display:none"><g transform="rotate(-40)"><path d="M0 0L17 0H78Q86 6 78 11H17Z" fill="#0002"/><path id="nib" d="M0 0L15-5V5Z"/><path d="M15-5H76Q83-5 83 0T76 5H15Z" fill="#fff" stroke="#1d2b4a" stroke-width="1.3"/><path d="M62-5h9V5h-9Z" fill="#1d2b4a"/></g><circle id="laser" r="7" fill="#ff3b3b" stroke="#ff3b3b55" stroke-width="10"/></g>
 </g></svg>
-<div id="welcome"><div class="box"><h2>بإيش نبدأ اليوم؟</h2><p>كل فكرة صعبة تصبح سهلة لما نرسمها خطوة بخطوة. اكتب سؤالك أو صوّر مسألتك، وأنا أشرحها لك على السبورة.</p><div class="hint"><button id="tryDemo">جرّب مثالاً جاهزاً</button></div></div></div>
+<div id="welcome"><div class="box"><h2>من أين نبدأ؟</h2><p>اسأل أي سؤال أو صوّر مسألتك، وسأشرحها لك على السبورة خطوة بخطوة.</p></div></div>
 <div id="sub" aria-live="polite" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="status" class="card" role="status" hidden><div id="msg"></div><button id="retry">إعادة المحاولة</button> <button id="hide">إغلاق</button></div>
@@ -433,15 +433,16 @@ function frame(now){
   world.setAttribute("transform",`translate(${cam.x} ${cam.y}) scale(${cam.s})`);
   view.style.backgroundSize=`${28*cam.s}px ${28*cam.s}px`;
   view.style.backgroundPosition=`${cam.x}px ${cam.y}px`;
-  $("follow").hidden=!started||(follow&&!activeNote);
+  $("follow").hidden=!started||(follow&&!activeNote)||!$("quiz").hidden;
   $("follow").style.bottom=$("sub").offsetHeight+16+"px";
   requestAnimationFrame(frame);
 }
 addEventListener("pagehide",stopSpeech);
 
-/* ===== الصوت العربي المتزامن (مدمج في المتصفح ومجاني) ===== */
+/* ===== الصوت العربي المتزامن (صوت ذكاء اصطناعي طبيعي عبر الوسيط + احتياطي المتصفح) ===== */
 const hasTTS="speechSynthesis"in window&&"SpeechSynthesisUtterance"in window;
-let arVoice=null,spokenKey="",isSpeaking=false,speechEndAt=0;
+let arVoice=null,spokenKey="",isSpeaking=false,speechEndAt=0,audioEl=null,ttsCtl=null;
+const ttsCache=new Map();
 function pickArVoice(){
   if(!hasTTS)return null;
   const vs=speechSynthesis.getVoices()||[];
@@ -451,17 +452,27 @@ function pickArVoice(){
     ||ar.find(v=>/ar-sa|ar-eg|ar-ae/i.test(v.lang))||ar[0];
 }
 if(hasTTS){arVoice=pickArVoice();speechSynthesis.onvoiceschanged=()=>{arVoice=pickArVoice()}}
+function pcmToWavUrl(b64,rate=24000){
+  const bin=atob(b64),len=bin.length,buf=new ArrayBuffer(44+len),v=new DataView(buf);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+len,true);w(8,"WAVE");w(12,"fmt ");
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);
+  v.setUint16(34,16,true);w(36,"data");v.setUint32(40,len,true);
+  const out=new Uint8Array(buf,44);
+  for(let i=0;i<len;i++)out[i]=bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+}
 function stopSpeech(){
   isSpeaking=false;speechEndAt=0;
+  if(ttsCtl){try{ttsCtl.abort()}catch(e){}ttsCtl=null}
+  if(audioEl){try{audioEl.pause();audioEl.currentTime=0}catch(e){}audioEl=null}
   if(hasTTS)try{speechSynthesis.cancel()}catch(e){}
 }
-function speak(text,key,force=false){
-  if(!hasTTS||muted||!text||(!force&&key===spokenKey))return;
-  spokenKey=key;
+function speakBrowser(clean,key){
+  if(!hasTTS||muted||spokenKey!==key)return;
   try{
     speechSynthesis.cancel();
-    const clean=String(text).replace(/[−–]/g," ناقص ").replace(/=/g," يساوي ").replace(/\*/g," ضرب ").trim();
-    if(!clean)return;
     const u=new SpeechSynthesisUtterance(clean);
     if(!arVoice)arVoice=pickArVoice();
     if(arVoice){u.voice=arVoice;u.lang=arVoice.lang}else u.lang="ar-SA";
@@ -472,6 +483,44 @@ function speak(text,key,force=false){
     u.onend=u.onerror=()=>{if(spokenKey===key){isSpeaking=false;speechEndAt=0}};
     speechSynthesis.speak(u);
   }catch(e){isSpeaking=false;speechEndAt=0}
+}
+function playAudioUrl(url,key){
+  if(muted||spokenKey!==key)return;
+  const a=new Audio(url);
+  a.playbackRate=Math.max(0.75,Math.min(1.6,SPEEDS[speed]||1));
+  audioEl=a;isSpeaking=true;
+  speechEndAt=performance.now()+18000;
+  a.onloadedmetadata=()=>{if(spokenKey===key&&isFinite(a.duration))speechEndAt=performance.now()+Math.ceil(a.duration*1000/a.playbackRate)+800};
+  a.onended=a.onerror=()=>{if(spokenKey===key){isSpeaking=false;speechEndAt=0;audioEl=null}};
+  a.play().catch(()=>{if(spokenKey===key){isSpeaking=false;speechEndAt=0;audioEl=null}});
+}
+async function speak(text,key,force=false){
+  if(muted||!text||(!force&&key===spokenKey))return;
+  stopSpeech();
+  spokenKey=key;
+  const clean=String(text).replace(/[−–]/g," ناقص ").replace(/=/g," يساوي ").replace(/\*/g," ضرب ").trim();
+  if(!clean)return;
+  const proxy=(aiService.settings().proxy||"").replace(/\/+$/,"");
+  if(!proxy){speakBrowser(clean,key);return}
+  if(ttsCache.has(clean)){playAudioUrl(ttsCache.get(clean),key);return}
+  isSpeaking=true;speechEndAt=performance.now()+7000;
+  const ctl=new AbortController();ttsCtl=ctl;
+  try{
+    const r=await fetch(proxy+"/tts",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({text:clean})});
+    if(!r.ok)throw new Error("tts_http");
+    const d=await r.json();
+    const part=d.candidates?.[0]?.content?.parts?.find(p=>p.inlineData?.data);
+    if(!part)throw new Error("tts_empty");
+    const mime=part.inlineData.mimeType||"",b64=part.inlineData.data;
+    let url;
+    if(/wav|mp3|ogg|mpeg/i.test(mime))url=`data:${mime};base64,${b64}`;
+    else{const m=mime.match(/rate=(\d+)/);url=pcmToWavUrl(b64,m?+m[1]:24000)}
+    ttsCache.set(clean,url);
+    if(spokenKey===key)playAudioUrl(url,key);
+  }catch(e){
+    if(e?.name==="AbortError"||spokenKey!==key)return;
+    speakBrowser(clean,key);
+  }finally{if(ttsCtl===ctl)ttsCtl=null}
 }
 
 /* ===== التحكم ===== */
@@ -542,7 +591,7 @@ $("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(f)
 $("drop").onclick=()=>setImage(null);
 $("gear").onclick=()=>{const s=aiService.settings();$("proxy").value=s.proxy||"";$("key").value=s.key||"";$("settings").hidden=!$("settings").hidden};
 $("save").onclick=()=>{aiService.save({proxy:$("proxy").value.trim(),key:$("key").value.trim()});$("settings").hidden=true;toast("تم الحفظ")};
-$("demo").onclick=$("tryDemo").onclick=()=>{$("settings").hidden=true;load(DEMO);playing=true;go(0)};
+$("demo").onclick=()=>{$("settings").hidden=true;load(DEMO);playing=true;go(0)};
 
 const pts=new Map();let down=null;
 const local=e=>{const r=view.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
